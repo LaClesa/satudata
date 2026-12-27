@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="id">
+	<head>
+		<meta charset="utf-8" />
+		<link rel="icon" href="%sveltekit.assets%/favicon.png" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<link
+			rel="stylesheet"
+			href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+		/>
+		%sveltekit.head%
+		<style>
+			:root {
+				--background: #f4f3ef;
+				--surface: #ffffff;
+				--border: #c7c2b8;
+				--text: #1f1d1a;
+				--muted: #5c584f;
+				--accent: #8a3b1f;
+				--font-body: 'IBM Plex Sans', sans-serif;
+				--font-mono: 'IBM Plex Mono', monospace;
+				--radius: 2px;
+			}
+
+			* {
+				box-sizing: border-box;
+			}
+
+			html,
+			body {
+				margin: 0;
+				padding: 0;
+				background: var(--background);
+				color: var(--text);
+				font-family: var(--font-body);
+			}
+
+			button,
+			input,
+			select,
+			textarea {
+				font-family: var(--font-body);
+			}
+		</style>
+	</head>
+	<body data-sveltekit-preload-data="hover">
+		<div style="display: contents">%sveltekit.body%</div>
+	</body>
+</html>
