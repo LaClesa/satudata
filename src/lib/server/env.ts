@@ -26,4 +26,13 @@ function loadEnv(): Env {
 	return parsed.data;
 }
 
-export const env = loadEnv();
+let cached: Env | null = null;
+
+/**
+ * Read on first use, not at import: `vite build` imports server modules to
+ * analyse routes, and building must not need the runtime secrets.
+ */
+export function getEnv(): Env {
+	cached ??= loadEnv();
+	return cached;
+}

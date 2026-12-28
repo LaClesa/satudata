@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { env } from './env';
+import { getEnv } from './env';
 
 let instance: Database.Database | null = null;
 
@@ -54,11 +54,19 @@ function migrate(db: Database.Database): void {
 			period TEXT NOT NULL CHECK (period IN ('daily', 'monthly')),
 			fields_json TEXT NOT NULL
 		);
+
+		CREATE TABLE IF NOT EXISTS sessions (
+			id TEXT PRIMARY KEY,
+			staff_id TEXT NOT NULL REFERENCES staff(id) ON DELETE CASCADE,
+			expires_at TEXT NOT NULL
+		);
+		CREATE INDEX IF NOT EXISTS idx_sessions_staff_id ON sessions(staff_id);
 	`);
 }
 
 export function getDb(): Database.Database {
 	if (instance) return instance;
+	const env = getEnv();
 
 	if (env.DATABASE_PATH !== ':memory:') {
 		mkdirSync(dirname(env.DATABASE_PATH), { recursive: true });

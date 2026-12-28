@@ -1,9 +1,15 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import type { ActionData, PageData } from './$types';
+	import type { PageData } from './$types';
+
+	interface EntriFormResult {
+		programId: string;
+		error?: string;
+		success?: boolean;
+	}
 
 	export let data: PageData;
-	export let form: ActionData;
+	export let form: EntriFormResult | undefined;
 
 	function formatDate(dateStr: string): string {
 		const date = new Date(`${dateStr}T00:00:00`);
@@ -31,10 +37,10 @@
 			<section class="program-card">
 				<h2>{item.program.name}</h2>
 
-				{#if form?.programId === item.program.id}
-					{#if form?.error}
+				{#if form && form.programId === item.program.id}
+					{#if form.error}
 						<p class="error" role="alert">{form.error}</p>
-					{:else if form?.success}
+					{:else if form.success}
 						<p class="success" role="status">Tersimpan.</p>
 					{/if}
 				{/if}

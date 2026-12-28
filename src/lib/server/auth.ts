@@ -8,17 +8,6 @@ const SESSION_COOKIE_NAME = 'satudata_session';
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 14;
 const SCRYPT_KEY_LENGTH = 64;
 
-// Ensures the sessions table exists without depending on db.ts's migration
-// already covering it, so auth.ts stays correct even if migrate() changes.
-getDb().exec(`
-	CREATE TABLE IF NOT EXISTS sessions (
-		id TEXT PRIMARY KEY,
-		staff_id TEXT NOT NULL REFERENCES staff(id) ON DELETE CASCADE,
-		expires_at TEXT NOT NULL
-	);
-	CREATE INDEX IF NOT EXISTS idx_sessions_staff_id ON sessions(staff_id);
-`);
-
 interface StaffRow {
 	id: string;
 	name: string;
@@ -144,4 +133,9 @@ export function getAuthenticatedStaff(cookies: Cookies): Staff | null {
 	const sessionId = readSessionCookie(cookies);
 	if (!sessionId) return null;
 	return getStaffForSession(sessionId);
+}
+
+/** False only on a fresh install, before the first admin is created at /setup. */
+export function hasAnyStaff(): boolean {
+	return getDb().prepare('SELECT 1 FROM staff LIMIT 1').get() !== undefined;
 }

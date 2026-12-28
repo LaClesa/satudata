@@ -1,13 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import type { Program } from '$lib/types';
-import {
-	listEntriesInRange,
-	getEntry,
-	getProgram,
-	updateEntry,
-	verifyEntry
-} from '$lib/server/repository';
+import { listEntriesByDateRange, getEntryById, getProgram, correctEntry, setEntryVerified } from '$lib/server/repository';
 import { entryCorrectionSchema } from '$lib/validation';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -41,7 +35,7 @@ export const load: PageServerLoad = ({ url }) => {
 		[start, end] = [end, start];
 	}
 
-	const entries = listEntriesInRange(start, end)
+	const entries = listEntriesByDateRange(start, end)
 		.map((entry) => ({ ...entry, program: getProgram(entry.programId) }))
 		.filter((entry): entry is typeof entry & { program: Program } => entry.program !== undefined)
 		.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
@@ -59,9 +53,9 @@ export const actions: Actions = {
 		const id = String(formData.get('id') ?? '');
 		const programId = String(formData.get('programId') ?? '');
 		const date = String(formData.get('date') ?? '');
-		const reason = String(formData.get('reason') ?? '').trim();
+		const note = String(formData.get('note') ?? '').trim();
 
-		const existingEntry = getEntry(id);
+		const existingEntry = getEntryById(id);
 		if (!existingEntry) {
 			return fail(404, { error: 'Data tidak ditemukan.', id });
 		}
@@ -76,7 +70,7 @@ export const actions: Actions = {
 			counts[field.key] = String(formData.get(`count_${field.key}`) ?? '0');
 		}
 
-		const parsed = entryCorrectionSchema.safeParse({ id, programId, date, counts, reason });
+		const parsed = entryCorrectionSchema.safeParse({ id, programId, date, counts, note });
 		if (!parsed.success) {
 			return fail(400, {
 				error: parsed.error.issues[0]?.message ?? 'Data tidak valid.',
@@ -85,10 +79,10 @@ export const actions: Actions = {
 		}
 
 		try {
-			updateEntry(parsed.data.id, {
+			correctEntry(parsed.data.id, {
 				counts: parsed.data.counts,
 				staffId: locals.staff.id,
-				reason: parsed.data.reason
+				notes: parsed.data.note
 			});
 			return { success: true, id, action: 'correct' };
 		} catch {
@@ -104,12 +98,12 @@ export const actions: Actions = {
 		const formData = await request.formData();
 		const id = String(formData.get('id') ?? '');
 
-		if (!getEntry(id)) {
+		if (!getEntryById(id)) {
 			return fail(404, { error: 'Data tidak ditemukan.', id });
 		}
 
 		try {
-			verifyEntry(id, locals.staff.id);
+			setEntryVerified(id, true);
 			return { success: true, id, action: 'verify' };
 		} catch {
 			return fail(500, { error: 'Gagal memverifikasi data.', id });

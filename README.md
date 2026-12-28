@@ -51,9 +51,10 @@ cp .env.example .env
 npm run dev
 ```
 
-Buka `http://localhost:5173`. Akun staf pertama dibuat lewat halaman
-`/pengaturan` setelah login awal, atau lihat `src/lib/server/auth.ts` untuk
-cara membuat akun lewat skrip jika belum ada staf tersimpan.
+Buka `http://localhost:5173`. Pada instalasi baru belum ada akun, jadi aplikasi
+membuka `/setup` untuk membuat akun admin pertama. Halaman itu hanya bisa dipakai
+selama belum ada akun sama sekali; akun staf berikutnya dibuat admin lewat
+`/pengaturan`. Semua halaman lain memerlukan login.
 
 ## Build produksi
 

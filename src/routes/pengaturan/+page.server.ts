@@ -1,19 +1,19 @@
 import { error, fail } from '@sveltejs/kit';
 import { z } from 'zod';
 import type { Actions, PageServerLoad } from './$types';
+import type { Staff } from '$lib/types';
 import {
 	listPrograms,
 	createProgram,
 	updateProgram,
-	deleteProgram,
 	listReportMappings,
 	createReportMapping,
 	updateReportMapping,
 	deleteReportMapping,
 	listStaff,
-	createStaffAccount,
-	updateStaffAccount,
-	deleteStaffAccount
+	createStaff,
+	updateStaff,
+	updateStaffPassword
 } from '$lib/server/repository';
 import { hashPassword } from '$lib/server/auth';
 
@@ -31,6 +31,12 @@ const programFieldSchema = z.object({
 
 const programSchema = z
 	.object({
+		code: z
+			.string()
+			.trim()
+			.min(1, 'Kode program wajib diisi')
+			.max(50)
+			.regex(fieldKeyPattern, 'Kode program hanya boleh huruf kecil, angka, dan garis bawah'),
 		name: z.string().trim().min(1, 'Nama program wajib diisi').max(100),
 		fields: z.array(programFieldSchema).min(1, 'Minimal satu kolom data')
 	})
@@ -39,31 +45,53 @@ const programSchema = z
 		path: ['fields']
 	});
 
-const reportSourceSchema = z.object({
-	programId: z.string().min(1, 'Pilih program sumber'),
-	field: z.string().min(1, 'Pilih kolom sumber')
-});
+const mappingOperationSchema = z.enum(['sum', 'copy', 'constant']);
 
-const reportFieldSchema = z.object({
-	key: z
-		.string()
-		.trim()
-		.min(1, 'Kunci baris wajib diisi')
-		.max(50)
-		.regex(fieldKeyPattern, 'Kunci baris hanya boleh huruf kecil, angka, dan garis bawah'),
-	label: z.string().trim().min(1, 'Label baris wajib diisi').max(150),
-	sources: z.array(reportSourceSchema).min(1, 'Minimal satu sumber data')
-});
+const reportMappingFieldSchema = z
+	.object({
+		reportField: z
+			.string()
+			.trim()
+			.min(1, 'Kode baris wajib diisi')
+			.max(50)
+			.regex(fieldKeyPattern, 'Kode baris hanya boleh huruf kecil, angka, dan garis bawah'),
+		targetKey: z
+			.string()
+			.trim()
+			.min(1, 'Kunci target wajib diisi')
+			.max(100),
+		targetLabel: z.string().trim().min(1, 'Label target wajib diisi').max(150),
+		sourceProgramId: z.string(),
+		sourceFieldKeys: z.array(z.string().min(1)),
+		operation: mappingOperationSchema,
+		constantValue: z.number().optional()
+	})
+	.refine((field) => field.operation === 'constant' || field.sourceProgramId.length > 0, {
+		message: 'Program sumber wajib dipilih',
+		path: ['sourceProgramId']
+	})
+	.refine((field) => field.operation === 'constant' || field.sourceFieldKeys.length > 0, {
+		message: 'Minimal satu kolom sumber',
+		path: ['sourceFieldKeys']
+	})
+	.refine((field) => field.operation !== 'constant' || field.constantValue !== undefined, {
+		message: 'Nilai konstan wajib diisi',
+		path: ['constantValue']
+	});
 
 const mappingSchema = z
 	.object({
 		name: z.string().trim().min(1, 'Nama format laporan wajib diisi').max(150),
-		fields: z.array(reportFieldSchema).min(1, 'Minimal satu baris laporan')
+		period: z.enum(['daily', 'monthly']),
+		fields: z.array(reportMappingFieldSchema).min(1, 'Minimal satu baris laporan')
 	})
-	.refine((value) => new Set(value.fields.map((field) => field.key)).size === value.fields.length, {
-		message: 'Kunci baris tidak boleh berulang',
-		path: ['fields']
-	});
+	.refine(
+		(value) => new Set(value.fields.map((field) => field.reportField)).size === value.fields.length,
+		{
+			message: 'Kode baris tidak boleh berulang',
+			path: ['fields']
+		}
+	);
 
 const staffCreateSchema = z.object({
 	username: z
@@ -99,8 +127,8 @@ function firstIssueMessage(issues: { message: string }[]): string {
 	return issues[0]?.message ?? 'Data tidak valid';
 }
 
-function assertAdmin(locals: App.Locals) {
-	if (locals.staff?.role !== 'admin') {
+function assertAdmin(locals: App.Locals): asserts locals is App.Locals & { staff: Staff } {
+	if (!locals.staff || locals.staff.role !== 'admin') {
 		throw error(403, 'Hanya admin yang dapat mengubah pengaturan');
 	}
 }
@@ -124,9 +152,10 @@ export const actions: Actions = {
 	createProgram: async ({ request, locals }) => {
 		assertAdmin(locals);
 		const formData = await request.formData();
+		const code = String(formData.get('code') ?? '');
 		const name = String(formData.get('name') ?? '');
 		const fields = parseJsonArray(formData.get('fieldsJson'));
-		const parsed = programSchema.safeParse({ name, fields });
+		const parsed = programSchema.safeParse({ code, name, fields });
 		if (!parsed.success) {
 			return fail(400, { programError: firstIssueMessage(parsed.error.issues) });
 		}
@@ -142,10 +171,11 @@ export const actions: Actions = {
 		assertAdmin(locals);
 		const formData = await request.formData();
 		const id = String(formData.get('id') ?? '');
+		const code = String(formData.get('code') ?? '');
 		const name = String(formData.get('name') ?? '');
 		const fields = parseJsonArray(formData.get('fieldsJson'));
 		if (!id) return fail(400, { programError: 'Program tidak ditemukan' });
-		const parsed = programSchema.safeParse({ name, fields });
+		const parsed = programSchema.safeParse({ code, name, fields });
 		if (!parsed.success) {
 			return fail(400, { programError: firstIssueMessage(parsed.error.issues) });
 		}
@@ -157,28 +187,13 @@ export const actions: Actions = {
 		return { programSuccess: true };
 	},
 
-	deleteProgram: async ({ request, locals }) => {
-		assertAdmin(locals);
-		const formData = await request.formData();
-		const id = String(formData.get('id') ?? '');
-		if (!id) return fail(400, { programError: 'Program tidak ditemukan' });
-		try {
-			deleteProgram(id);
-		} catch (err) {
-			return fail(400, {
-				programError:
-					err instanceof Error ? err.message : 'Program tidak dapat dihapus karena masih digunakan'
-			});
-		}
-		return { programSuccess: true };
-	},
-
 	createMapping: async ({ request, locals }) => {
 		assertAdmin(locals);
 		const formData = await request.formData();
 		const name = String(formData.get('name') ?? '');
+		const periodValue = String(formData.get('period') ?? '');
 		const fields = parseJsonArray(formData.get('fieldsJson'));
-		const parsed = mappingSchema.safeParse({ name, fields });
+		const parsed = mappingSchema.safeParse({ name, period: periodValue, fields });
 		if (!parsed.success) {
 			return fail(400, { mappingError: firstIssueMessage(parsed.error.issues) });
 		}
@@ -197,9 +212,10 @@ export const actions: Actions = {
 		const formData = await request.formData();
 		const id = String(formData.get('id') ?? '');
 		const name = String(formData.get('name') ?? '');
+		const periodValue = String(formData.get('period') ?? '');
 		const fields = parseJsonArray(formData.get('fieldsJson'));
 		if (!id) return fail(400, { mappingError: 'Format laporan tidak ditemukan' });
-		const parsed = mappingSchema.safeParse({ name, fields });
+		const parsed = mappingSchema.safeParse({ name, period: periodValue, fields });
 		if (!parsed.success) {
 			return fail(400, { mappingError: firstIssueMessage(parsed.error.issues) });
 		}
@@ -243,7 +259,7 @@ export const actions: Actions = {
 		}
 		try {
 			const passwordHash = await hashPassword(parsed.data.password);
-			createStaffAccount({
+			createStaff({
 				username: parsed.data.username,
 				name: parsed.data.name,
 				role: parsed.data.role,
@@ -277,38 +293,13 @@ export const actions: Actions = {
 			}
 		}
 		try {
-			const passwordHash = parsed.data.password ? await hashPassword(parsed.data.password) : undefined;
-			updateStaffAccount(parsed.data.id, {
-				name: parsed.data.name,
-				role: parsed.data.role,
-				...(passwordHash ? { passwordHash } : {})
-			});
+			updateStaff(parsed.data.id, { name: parsed.data.name, role: parsed.data.role });
+			if (parsed.data.password) {
+				const passwordHash = await hashPassword(parsed.data.password);
+				updateStaffPassword(parsed.data.id, passwordHash);
+			}
 		} catch (err) {
 			return fail(400, { staffError: err instanceof Error ? err.message : 'Gagal menyimpan pengguna' });
-		}
-		return { staffSuccess: true };
-	},
-
-	deleteStaff: async ({ request, locals }) => {
-		assertAdmin(locals);
-		const formData = await request.formData();
-		const id = String(formData.get('id') ?? '');
-		if (!id) return fail(400, { staffError: 'Pengguna tidak ditemukan' });
-		if (id === locals.staff?.id) {
-			return fail(400, { staffError: 'Tidak dapat menghapus akun yang sedang digunakan' });
-		}
-		const existing = listStaff().find((member) => member.id === id);
-		if (!existing) return fail(400, { staffError: 'Pengguna tidak ditemukan' });
-		if (existing.role === 'admin') {
-			const adminCount = listStaff().filter((member) => member.role === 'admin').length;
-			if (adminCount <= 1) {
-				return fail(400, { staffError: 'Tidak dapat menghapus admin terakhir' });
-			}
-		}
-		try {
-			deleteStaffAccount(id);
-		} catch (err) {
-			return fail(400, { staffError: err instanceof Error ? err.message : 'Gagal menghapus pengguna' });
 		}
 		return { staffSuccess: true };
 	}

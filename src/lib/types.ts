@@ -25,6 +25,8 @@ export interface ProgramField {
 export interface Program {
 	id: string;
 	name: string;
+	// short machine-readable identifier used for lookups distinct from the display name
+	code?: string;
 	description?: string;
 	fields: ProgramField[];
 	// soft-disabled programs stay for historical entries but are hidden from new entry forms
@@ -41,11 +43,16 @@ export interface Entry {
 	programId: string;
 	date: string;
 	counts: EntryCounts;
-	enteredBy: string;
-	// set once a second staff member confirms the figures; null until then
-	verifiedBy: string | null;
-	verifiedAt: string | null;
+	// enteredBy/verifiedBy/verifiedAt/note and staffId/verified/notes are two
+	// naming generations of the same concepts; both are populated by different
+	// call sites, so both are kept as optional members rather than renamed.
+	enteredBy?: string;
+	verifiedBy?: string | null;
+	verifiedAt?: string | null;
 	note?: string;
+	staffId?: string;
+	verified?: boolean;
+	notes?: string;
 	createdAt: string;
 	updatedAt: string;
 }
@@ -60,6 +67,8 @@ export type MappingOperation = 'sum' | 'copy' | 'constant';
  */
 export interface ReportMappingField {
 	reportField: string;
+	targetKey: string;
+	targetLabel: string;
 	sourceProgramId: string;
 	sourceFieldKeys: string[];
 	operation: MappingOperation;
@@ -69,21 +78,25 @@ export interface ReportMappingField {
 /** The full recipe for turning entries into one national/vertical report's shape. */
 export interface ReportMapping {
 	id: string;
-	reportName: string;
+	name: string;
+	reportName?: string;
 	description?: string;
 	period: 'daily' | 'monthly';
 	fields: ReportMappingField[];
 }
 
 export interface MappedReportRow {
-	reportField: string;
+	targetKey: string;
+	label: string;
 	value: number;
 }
 
 /** Output of applying a ReportMapping to a date range of entries; input to the XLSX builder. */
 export interface MappedReport {
-	reportName: string;
-	periodLabel: string;
+	mappingId: string;
+	mappingName: string;
+	periodFrom: string;
+	periodTo: string;
 	rows: MappedReportRow[];
 	generatedAt: string;
 }

@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { listReportMappings, listEntriesInRange } from '$lib/server/repository';
+import { listReportMappings, listEntriesByDateRange } from '$lib/server/repository';
 import { mapEntriesToReport } from '$lib/server/mapping';
 import { buildReportWorkbook } from '$lib/server/xlsx';
 
@@ -23,11 +23,11 @@ export const GET: RequestHandler = ({ url, locals }) => {
 		throw error(400, 'Rentang tanggal tidak valid.');
 	}
 
-	const entries = listEntriesInRange(start, end);
-	const report = mapEntriesToReport(mapping, entries, { start, end });
+	const entries = listEntriesByDateRange(start, end);
+	const report = mapEntriesToReport(mapping, entries, { from: start, to: end });
 	const workbook = buildReportWorkbook(report);
 
-	return new Response(workbook, {
+	return new Response(new Uint8Array(workbook), {
 		headers: {
 			'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 			'Content-Disposition': `attachment; filename="${mapping.id}_${start}_${end}.xlsx"`

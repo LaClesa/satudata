@@ -10,7 +10,7 @@
 </svelte:head>
 
 <div class="login-wrap">
-	<form class="login-card" method="POST" use:enhance>
+	<form class="login-card" method="POST" action="?/login" use:enhance>
 		<h1>Satudata</h1>
 		<p class="subtitle">Masuk untuk mencatat data harian puskesmas.</p>
 

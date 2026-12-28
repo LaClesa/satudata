@@ -1,6 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { listReportMappings, listEntriesInRange } from '$lib/server/repository';
+import { listReportMappings, listEntriesByDateRange } from '$lib/server/repository';
 import { mapEntriesToReport } from '$lib/server/mapping';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -52,8 +52,8 @@ export const actions: Actions = {
 			});
 		}
 
-		const entries = listEntriesInRange(start, end);
-		const report = mapEntriesToReport(mapping, entries, { start, end });
+		const entries = listEntriesByDateRange(start, end);
+		const report = mapEntriesToReport(mapping, entries, { from: start, to: end });
 
 		return { success: true as const, mappingId, start, end, report };
 	}

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import type { ActionData, PageData } from './$types';
+	import type { MappingOperation } from '$lib/types';
 
 	export let data: PageData;
 	export let form: ActionData;
@@ -14,18 +15,19 @@
 		name: string;
 		fields: ProgramField[];
 	}
-	interface ReportSource {
-		programId: string;
-		field: string;
-	}
 	interface MappingFieldRow {
-		key: string;
-		label: string;
-		sources: ReportSource[];
+		reportField: string;
+		targetKey: string;
+		targetLabel: string;
+		operation: MappingOperation;
+		sourceProgramId: string;
+		sourceFieldKeys: string[];
+		constantValue?: number;
 	}
 	interface MappingRow {
 		id: string;
 		name: string;
+		period: 'daily' | 'monthly';
 		fields: MappingFieldRow[];
 	}
 	interface StaffRow {
@@ -44,7 +46,14 @@
 		return { key: '', label: '' };
 	}
 	function emptyMappingField(): MappingFieldRow {
-		return { key: '', label: '', sources: [{ programId: '', field: '' }] };
+		return {
+			reportField: '',
+			targetKey: '',
+			targetLabel: '',
+			operation: 'sum',
+			sourceProgramId: '',
+			sourceFieldKeys: []
+		};
 	}
 
 	let newProgramName = '';
@@ -83,6 +92,7 @@
 	}
 
 	let newMappingName = '';
+	let newMappingPeriod: 'daily' | 'monthly' = 'daily';
 	let newMappingFields: MappingFieldRow[] = [emptyMappingField()];
 	$: newMappingFieldsJson = JSON.stringify(newMappingFields);
 
@@ -92,35 +102,38 @@
 	function removeMappingField(index: number) {
 		newMappingFields = newMappingFields.filter((_, i) => i !== index);
 	}
-	function addMappingSource(fieldIndex: number) {
-		newMappingFields = newMappingFields.map((field, i) =>
-			i === fieldIndex ? { ...field, sources: [...field.sources, { programId: '', field: '' }] } : field
-		);
+	function toggleNewMappingFieldKey(fieldIndex: number, key: string, checked: boolean) {
+		newMappingFields = newMappingFields.map((field, i) => {
+			if (i !== fieldIndex) return field;
+			const sourceFieldKeys = checked
+				? [...field.sourceFieldKeys, key]
+				: field.sourceFieldKeys.filter((k) => k !== key);
+			return { ...field, sourceFieldKeys };
+		});
 	}
-	function removeMappingSource(fieldIndex: number, sourceIndex: number) {
-		newMappingFields = newMappingFields.map((field, i) =>
-			i === fieldIndex
-				? { ...field, sources: field.sources.filter((_, si) => si !== sourceIndex) }
-				: field
-		);
+	function handleNewMappingFieldKeyChange(fieldIndex: number, key: string, e: Event) {
+		const checked = (e.currentTarget as HTMLInputElement).checked;
+		toggleNewMappingFieldKey(fieldIndex, key, checked);
 	}
 	function resetNewMappingForm() {
 		newMappingName = '';
+		newMappingPeriod = 'daily';
 		newMappingFields = [emptyMappingField()];
 	}
 
 	let editingMappingId: string | null = null;
 	let editMappingName = '';
+	let editMappingPeriod: 'daily' | 'monthly' = 'daily';
 	let editMappingFields: MappingFieldRow[] = [];
 	$: editMappingFieldsJson = JSON.stringify(editMappingFields);
 
 	function startEditMapping(mapping: MappingRow) {
 		editingMappingId = mapping.id;
 		editMappingName = mapping.name;
+		editMappingPeriod = mapping.period;
 		editMappingFields = mapping.fields.map((field) => ({
-			key: field.key,
-			label: field.label,
-			sources: field.sources.map((source) => ({ ...source }))
+			...field,
+			sourceFieldKeys: [...field.sourceFieldKeys]
 		}));
 	}
 	function cancelEditMapping() {
@@ -132,17 +145,18 @@
 	function removeEditMappingField(index: number) {
 		editMappingFields = editMappingFields.filter((_, i) => i !== index);
 	}
-	function addEditMappingSource(fieldIndex: number) {
-		editMappingFields = editMappingFields.map((field, i) =>
-			i === fieldIndex ? { ...field, sources: [...field.sources, { programId: '', field: '' }] } : field
-		);
+	function toggleEditMappingFieldKey(fieldIndex: number, key: string, checked: boolean) {
+		editMappingFields = editMappingFields.map((field, i) => {
+			if (i !== fieldIndex) return field;
+			const sourceFieldKeys = checked
+				? [...field.sourceFieldKeys, key]
+				: field.sourceFieldKeys.filter((k) => k !== key);
+			return { ...field, sourceFieldKeys };
+		});
 	}
-	function removeEditMappingSource(fieldIndex: number, sourceIndex: number) {
-		editMappingFields = editMappingFields.map((field, i) =>
-			i === fieldIndex
-				? { ...field, sources: field.sources.filter((_, si) => si !== sourceIndex) }
-				: field
-		);
+	function handleEditMappingFieldKeyChange(fieldIndex: number, key: string, e: Event) {
+		const checked = (e.currentTarget as HTMLInputElement).checked;
+		toggleEditMappingFieldKey(fieldIndex, key, checked);
 	}
 
 	function fieldsForProgram(programId: string): ProgramField[] {
@@ -294,7 +308,7 @@
 
 	<section class="card">
 		<h2>Format laporan</h2>
-		<p class="hint">Setiap baris laporan dapat menjumlahkan kolom dari satu atau lebih program.</p>
+		<p class="hint">Setiap baris laporan dapat menjumlahkan kolom dari satu program.</p>
 
 		{#if form && 'mappingError' in form && form.mappingError}
 			<p class="error">{form.mappingError}</p>
@@ -320,32 +334,58 @@
 										Nama format laporan
 										<input type="text" name="name" bind:value={editMappingName} required />
 									</label>
+									<label>
+										Periode
+										<select name="period" bind:value={editMappingPeriod}>
+											<option value="daily">Harian</option>
+											<option value="monthly">Bulanan</option>
+										</select>
+									</label>
 									<div class="mapping-fields">
 										{#each editMappingFields as field, fi (fi)}
 											<div class="mapping-field">
 												<div class="field-row">
-													<input type="text" placeholder="kunci_baris" bind:value={field.key} required />
-													<input type="text" placeholder="Label baris" bind:value={field.label} required />
+													<input type="text" placeholder="kolom_laporan" bind:value={field.reportField} required />
+													<input type="text" placeholder="kunci_target" bind:value={field.targetKey} required />
+													<input type="text" placeholder="Label target" bind:value={field.targetLabel} required />
 													<button type="button" class="link-button" on:click={() => removeEditMappingField(fi)}>Hapus baris</button>
 												</div>
-												{#each field.sources as source, si (si)}
-													<div class="source-row">
-														<select bind:value={source.programId} required>
+												<label>
+													Operasi
+													<select bind:value={field.operation}>
+														<option value="sum">Jumlahkan</option>
+														<option value="copy">Salin</option>
+														<option value="constant">Konstanta</option>
+													</select>
+												</label>
+												{#if field.operation === 'constant'}
+													<label>
+														Nilai konstanta
+														<input type="number" bind:value={field.constantValue} required />
+													</label>
+												{:else}
+													<label>
+														Program sumber
+														<select bind:value={field.sourceProgramId} required>
 															<option value="" disabled>Pilih program</option>
 															{#each programs as program (program.id)}
 																<option value={program.id}>{program.name}</option>
 															{/each}
 														</select>
-														<select bind:value={source.field} required>
-															<option value="" disabled>Pilih kolom</option>
-															{#each fieldsForProgram(source.programId) as pf (pf.key)}
-																<option value={pf.key}>{pf.label}</option>
-															{/each}
-														</select>
-														<button type="button" class="link-button" on:click={() => removeEditMappingSource(fi, si)}>Hapus sumber</button>
+													</label>
+													<div class="source-row">
+														{#each fieldsForProgram(field.sourceProgramId) as pf (pf.key)}
+															<label class="checkbox">
+																<input
+																	type="checkbox"
+																	checked={field.sourceFieldKeys.includes(pf.key)}
+																	on:change={(e) => handleEditMappingFieldKeyChange(fi, pf.key, e)}
+																/>
+																{pf.label}
+															</label>
+														{/each}
 													</div>
-												{/each}
-												<button type="button" class="secondary small" on:click={() => addEditMappingSource(fi)}>Tambah sumber</button>
+												{/if}
 											</div>
 										{/each}
 									</div>
@@ -360,7 +400,7 @@
 					{:else}
 						<tr>
 							<td>{mapping.name}</td>
-							<td>{mapping.fields.map((field) => field.label).join(', ')}</td>
+							<td>{mapping.fields.map((field) => field.targetLabel).join(', ')}</td>
 							<td class="row-actions">
 								<button type="button" class="link-button" on:click={() => startEditMapping(mapping)}>Ubah</button>
 								<form
@@ -391,32 +431,58 @@
 				Nama format laporan
 				<input type="text" name="name" bind:value={newMappingName} placeholder="LB3 Gizi" required />
 			</label>
+			<label>
+				Periode
+				<select name="period" bind:value={newMappingPeriod}>
+					<option value="daily">Harian</option>
+					<option value="monthly">Bulanan</option>
+				</select>
+			</label>
 			<div class="mapping-fields">
 				{#each newMappingFields as field, fi (fi)}
 					<div class="mapping-field">
 						<div class="field-row">
-							<input type="text" placeholder="kunci_baris" bind:value={field.key} required />
-							<input type="text" placeholder="Label baris" bind:value={field.label} required />
+							<input type="text" placeholder="kolom_laporan" bind:value={field.reportField} required />
+							<input type="text" placeholder="kunci_target" bind:value={field.targetKey} required />
+							<input type="text" placeholder="Label target" bind:value={field.targetLabel} required />
 							<button type="button" class="link-button" on:click={() => removeMappingField(fi)}>Hapus baris</button>
 						</div>
-						{#each field.sources as source, si (si)}
-							<div class="source-row">
-								<select bind:value={source.programId} required>
+						<label>
+							Operasi
+							<select bind:value={field.operation}>
+								<option value="sum">Jumlahkan</option>
+								<option value="copy">Salin</option>
+								<option value="constant">Konstanta</option>
+							</select>
+						</label>
+						{#if field.operation === 'constant'}
+							<label>
+								Nilai konstanta
+								<input type="number" bind:value={field.constantValue} required />
+							</label>
+						{:else}
+							<label>
+								Program sumber
+								<select bind:value={field.sourceProgramId} required>
 									<option value="" disabled>Pilih program</option>
 									{#each programs as program (program.id)}
 										<option value={program.id}>{program.name}</option>
 									{/each}
 								</select>
-								<select bind:value={source.field} required>
-									<option value="" disabled>Pilih kolom</option>
-									{#each fieldsForProgram(source.programId) as pf (pf.key)}
-										<option value={pf.key}>{pf.label}</option>
-									{/each}
-								</select>
-								<button type="button" class="link-button" on:click={() => removeMappingSource(fi, si)}>Hapus sumber</button>
+							</label>
+							<div class="source-row">
+								{#each fieldsForProgram(field.sourceProgramId) as pf (pf.key)}
+									<label class="checkbox">
+										<input
+											type="checkbox"
+											checked={field.sourceFieldKeys.includes(pf.key)}
+											on:change={(e) => handleNewMappingFieldKeyChange(fi, pf.key, e)}
+										/>
+										{pf.label}
+									</label>
+								{/each}
 							</div>
-						{/each}
-						<button type="button" class="secondary small" on:click={() => addMappingSource(fi)}>Tambah sumber</button>
+						{/if}
 					</div>
 				{/each}
 			</div>
@@ -624,6 +690,11 @@
 		font-size: 0.85rem;
 		color: #5c584f;
 	}
+	label.checkbox {
+		flex-direction: row;
+		align-items: center;
+		gap: 0.4rem;
+	}
 	input,
 	select {
 		font-family: 'IBM Plex Mono', monospace;
@@ -666,10 +737,8 @@
 		display: flex;
 		gap: 0.5rem;
 		align-items: center;
+		flex-wrap: wrap;
 		padding-left: 0.75rem;
-	}
-	.source-row select {
-		flex: 1;
 	}
 	button {
 		font-family: 'IBM Plex Sans', sans-serif;
@@ -685,10 +754,6 @@
 	button.secondary {
 		background: #ffffff;
 		color: #8a3b1f;
-	}
-	button.secondary.small {
-		padding: 0.3rem 0.6rem;
-		font-size: 0.8rem;
 	}
 	.actions {
 		display: flex;

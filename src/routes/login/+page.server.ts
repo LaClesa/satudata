@@ -1,7 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { dev } from '$app/environment';
 import type { Actions, PageServerLoad } from './$types';
-import { authenticate, createSession, destroySession } from '$lib/server/auth';
+import { authenticate, createSession, destroySession, hasAnyStaff } from '$lib/server/auth';
 import { loginFormSchema } from '$lib/validation';
 
 const SESSION_COOKIE_NAME = 'satudata_session';
@@ -10,11 +10,16 @@ export const load: PageServerLoad = ({ locals }) => {
 	if (locals.staff) {
 		throw redirect(303, '/entri');
 	}
+	if (!hasAnyStaff()) {
+		throw redirect(303, '/setup');
+	}
 	return {};
 };
 
 export const actions: Actions = {
-	default: async ({ request, cookies }) => {
+	// Named, because the page also has a logout action and SvelteKit refuses
+	// a default action alongside named ones.
+	login: async ({ request, cookies }) => {
 		const formData = await request.formData();
 		const submittedUsername = String(formData.get('username') ?? '');
 

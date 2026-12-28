@@ -39,7 +39,7 @@
 				<span>Format laporan</span>
 				<select name="mappingId" bind:value={mappingId}>
 					{#each data.mappings as mapping (mapping.id)}
-						<option value={mapping.id}>{mapping.name}</option>
+						<option value={mapping.id}>{mapping.reportName}</option>
 					{/each}
 				</select>
 			</label>
@@ -62,7 +62,7 @@
 			<section class="preview">
 				<div class="preview-header">
 					<h2>{form.report.mappingName}</h2>
-					<p class="period">Periode {form.report.period.start} – {form.report.period.end}</p>
+					<p class="period">Periode {form.report.periodFrom} s/d {form.report.periodTo}</p>
 				</div>
 				<table>
 					<thead>

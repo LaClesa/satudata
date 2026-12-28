@@ -6,11 +6,10 @@
 	export let data: PageData;
 	export let form: ActionData;
 
-	let editingId: string | null = null;
+	// The action returns a union; read it as the one shape the template needs.
+	$: failure = form && 'error' in form ? (form as { error?: string; id?: string }) : null;
 
-	function programFor(programId: string): Program | undefined {
-		return data.programs.find((p: Program) => p.id === programId);
-	}
+	let editingId: string | null = null;
 
 	function toggleEdit(id: string) {
 		editingId = editingId === id ? null : id;
@@ -64,7 +63,7 @@
 	{:else}
 		<ul class="entry-list">
 			{#each data.entries as entry (entry.id)}
-				{@const program = programFor(entry.programId)}
+				{@const program = entry.program}
 				<li class="entry-card">
 					<div class="entry-top">
 						<div class="entry-meta">
@@ -79,14 +78,14 @@
 					<p class="entry-summary">{countSummary(entry.counts, program)}</p>
 
 					<p class="entry-provenance">
-						Dicatat oleh {entry.enteredBy} \u00b7 {formatDateTime(entry.enteredAt)}
+						Dicatat oleh {entry.enteredBy} \u00b7 {formatDateTime(entry.createdAt)}
 						{#if entry.verified && entry.verifiedBy}
 							\u00b7 Diverifikasi oleh {entry.verifiedBy}
 						{/if}
 					</p>
 
-					{#if entry.correctionReason}
-						<p class="correction-note">Alasan koreksi terakhir: {entry.correctionReason}</p>
+					{#if entry.note ?? entry.notes}
+						<p class="correction-note">Alasan koreksi terakhir: {entry.note ?? entry.notes}</p>
 					{/if}
 
 					<div class="entry-actions">
@@ -101,8 +100,8 @@
 						{/if}
 					</div>
 
-					{#if form?.id === entry.id && form?.error}
-						<p class="error">{form.error}</p>
+					{#if failure?.error && failure.id === entry.id}
+						<p class="error">{failure.error}</p>
 					{/if}
 
 					{#if editingId === entry.id && program}
