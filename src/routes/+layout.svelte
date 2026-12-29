@@ -1,49 +1,75 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { page } from '$app/stores';
 	import { setCurrentStaff } from '$lib/stores';
 	import type { LayoutData } from './$types';
+	import ClipboardList from 'lucide-svelte/icons/clipboard-list';
+	import History from 'lucide-svelte/icons/history';
+	import FileBarChart2 from 'lucide-svelte/icons/file-bar-chart-2';
+	import Settings from 'lucide-svelte/icons/settings';
+	import LogOut from 'lucide-svelte/icons/log-out';
+	import LogIn from 'lucide-svelte/icons/log-in';
+	import UserIcon from 'lucide-svelte/icons/user';
 
-	export let data: LayoutData;
+	let { data, children }: { data: LayoutData; children: Snippet } = $props();
 
-	$: setCurrentStaff(data.staff);
-	$: isLoginPage = $page.url.pathname === '/login';
+	$effect(() => {
+		setCurrentStaff(data.staff);
+	});
+
+	let isLoginPage = $derived($page.url.pathname === '/login');
 
 	const navItems = [
-		{ href: '/entri', label: 'Entri Harian', adminOnly: false },
-		{ href: '/riwayat', label: 'Riwayat', adminOnly: false },
-		{ href: '/laporan', label: 'Laporan', adminOnly: false },
-		{ href: '/pengaturan', label: 'Pengaturan', adminOnly: true }
+		{ href: '/entri', label: 'Entri Harian', icon: ClipboardList, adminOnly: false },
+		{ href: '/riwayat', label: 'Riwayat', icon: History, adminOnly: false },
+		{ href: '/laporan', label: 'Laporan', icon: FileBarChart2, adminOnly: false },
+		{ href: '/pengaturan', label: 'Pengaturan', icon: Settings, adminOnly: true }
 	];
 </script>
 
 {#if isLoginPage}
-	<slot />
+	{@render children()}
 {:else}
 	<div class="shell">
 		<header class="topbar">
-			<span class="brand">Satudata</span>
-			<nav>
+			<div class="topbar-row">
+				<span class="brand">Satudata</span>
+				<div class="account">
+					{#if data.staff}
+						<span class="staff-name">
+							<UserIcon size={14} />
+							{data.staff.name ?? data.staff.username}
+						</span>
+						<form method="POST" action="/login?/logout">
+							<button type="submit" class="btn-plain">
+								<LogOut size={14} />
+								Keluar
+							</button>
+						</form>
+					{:else}
+						<a href="/login" class="btn-plain">
+							<LogIn size={14} />
+							Masuk
+						</a>
+					{/if}
+				</div>
+			</div>
+			<nav class="tabs">
 				{#each navItems as item (item.href)}
 					{#if !item.adminOnly || data.staff?.role === 'admin'}
-						<a href={item.href} class:active={$page.url.pathname.startsWith(item.href)}>
-							{item.label}
+						<a
+							href={item.href}
+							class={['tab', { active: $page.url.pathname.startsWith(item.href) }]}
+						>
+							<item.icon size={16} />
+							<span>{item.label}</span>
 						</a>
 					{/if}
 				{/each}
 			</nav>
-			<div class="account">
-				{#if data.staff}
-					<span class="staff-name">{data.staff.name ?? data.staff.username}</span>
-					<form method="POST" action="/login?/logout">
-						<button type="submit">Keluar</button>
-					</form>
-				{:else}
-					<a href="/login">Masuk</a>
-				{/if}
-			</div>
 		</header>
 		<main>
-			<slot />
+			{@render children()}
 		</main>
 	</div>
 {/if}
@@ -56,85 +82,111 @@
 	}
 
 	.topbar {
-		display: flex;
-		align-items: center;
-		gap: 1.5rem;
-		padding: 0.75rem 1.5rem;
 		background: var(--surface);
+		box-shadow: var(--elevation);
 		border-bottom: 1px solid var(--border);
 	}
 
-	.brand {
-		font-weight: 600;
-		font-size: 1.05rem;
-		color: var(--text);
-		font-family: var(--font-mono);
-		white-space: nowrap;
-	}
-
-	nav {
+	.topbar-row {
 		display: flex;
-		gap: 0.25rem;
-		flex: 1;
-		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2);
+		padding: var(--space-2) var(--space-3) 0;
+		max-width: 1100px;
+		margin: 0 auto;
 	}
 
-	nav a {
-		padding: 0.4rem 0.75rem;
-		border-radius: var(--radius);
-		color: var(--muted);
-		text-decoration: none;
-		font-size: 0.9rem;
-	}
-
-	nav a:hover {
-		background: var(--background);
-		color: var(--text);
-	}
-
-	nav a.active {
-		background: var(--background);
-		color: var(--accent);
+	.brand {
+		font-family: var(--font-mono);
 		font-weight: 500;
+		font-size: var(--text-md);
+		color: var(--accent);
+		white-space: nowrap;
 	}
 
 	.account {
 		display: flex;
 		align-items: center;
-		gap: 0.75rem;
-		font-size: 0.9rem;
+		gap: var(--space-2);
+		font-size: var(--text-xs);
 		color: var(--muted);
 		white-space: nowrap;
 	}
 
 	.staff-name {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
 		font-family: var(--font-mono);
 	}
 
-	.account form button,
-	.account > a {
+	.btn-plain {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
 		border: 1px solid var(--border);
 		border-radius: var(--radius);
 		background: var(--surface);
 		color: var(--text);
-		padding: 0.35rem 0.75rem;
-		font-size: 0.85rem;
+		padding: var(--space-1) var(--space-2);
+		min-height: 44px;
+		font-size: var(--text-xs);
 		cursor: pointer;
 		text-decoration: none;
 	}
 
-	.account form button:hover,
-	.account > a:hover {
+	.btn-plain:hover {
 		border-color: var(--accent);
 		color: var(--accent);
+	}
+
+	.btn-plain:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 1px;
+	}
+
+	.tabs {
+		display: flex;
+		gap: var(--space-1);
+		flex-wrap: wrap;
+		max-width: 1100px;
+		margin: 0 auto;
+		padding: 0 var(--space-3);
+	}
+
+	.tab {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
+		padding: var(--space-2) var(--space-2);
+		min-height: 44px;
+		border-bottom: 2px solid transparent;
+		color: var(--muted);
+		text-decoration: none;
+		font-size: var(--text-sm);
+	}
+
+	.tab:hover {
+		color: var(--text);
+		background: var(--background);
+	}
+
+	.tab:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: -2px;
+	}
+
+	.tab.active {
+		color: var(--accent);
+		border-bottom-color: var(--accent);
+		font-weight: 500;
 	}
 
 	main {
 		flex: 1;
 		width: 100%;
-		max-width: 960px;
-		margin: 0 auto;
-		padding: 1.5rem;
 		background: var(--background);
+		padding: var(--space-4) var(--space-3) var(--space-5);
 	}
 </style>

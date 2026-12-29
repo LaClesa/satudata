@@ -1,117 +1,144 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { fromAction } from 'svelte/attachments';
 	import type { ActionData } from './$types';
+	import AlertCircle from 'lucide-svelte/icons/circle-alert';
 
-	export let form: ActionData;
+	let { form }: { form: ActionData } = $props();
 </script>
 
 <svelte:head>
 	<title>Penyiapan awal — Satudata</title>
 </svelte:head>
 
-<div class="login-wrap">
-	<form class="login-card" method="POST" use:enhance>
+<div class="setup-wrap">
+	<form class="setup-card" method="POST" {@attach fromAction(enhance)}>
 		<h1>Satudata</h1>
 		<p class="subtitle">Belum ada akun. Buat akun admin pertama untuk puskesmas ini.</p>
 
 		{#if form?.error}
-			<p class="error" role="alert">{form.error}</p>
+			<p class="error" role="alert"><AlertCircle size={14} /> {form.error}</p>
 		{/if}
 
-		<label for="name">Nama lengkap</label>
-		<input id="name" name="name" type="text" autocomplete="name" value={form?.name ?? ''} required />
+		<label class="field" for="name">
+			<span>Nama lengkap</span>
+			<input id="name" name="name" type="text" autocomplete="name" value={form?.name ?? ''} required />
+		</label>
 
-		<label for="username">Nama pengguna</label>
-		<input id="username" name="username" type="text" autocomplete="username" value={form?.username ?? ''} required />
+		<label class="field" for="username">
+			<span>Nama pengguna</span>
+			<input id="username" name="username" type="text" autocomplete="username" value={form?.username ?? ''} required />
+		</label>
 
-		<label for="password">Kata sandi</label>
-		<input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required />
+		<label class="field" for="password">
+			<span>Kata sandi</span>
+			<input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required />
+		</label>
 
-		<label for="confirm">Ulangi kata sandi</label>
-		<input id="confirm" name="confirm" type="password" autocomplete="new-password" minlength="8" required />
+		<label class="field" for="confirm">
+			<span>Ulangi kata sandi</span>
+			<input id="confirm" name="confirm" type="password" autocomplete="new-password" minlength="8" required />
+		</label>
 
-		<button type="submit">Buat akun admin</button>
+		<button type="submit" class="btn-primary">Buat akun admin</button>
 	</form>
 </div>
 
 <style>
-	.login-wrap {
+	.setup-wrap {
 		min-height: 100vh;
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		background: #f4f3ef;
-		font-family: 'IBM Plex Sans', sans-serif;
+		background: var(--background);
+		padding: var(--space-3);
 	}
 
-	.login-card {
+	.setup-card {
 		width: 100%;
-		max-width: 360px;
-		background: #ffffff;
-		border: 1px solid #c7c2b8;
-		border-radius: 2px;
-		padding: 2rem;
+		max-width: 400px;
+		background: var(--surface);
+		border-radius: var(--radius);
+		box-shadow: var(--elevation);
+		padding: var(--space-4);
 		display: flex;
 		flex-direction: column;
-		gap: 0.5rem;
+		gap: var(--space-2);
 	}
 
 	h1 {
 		margin: 0;
-		color: #1f1d1a;
-		font-size: 1.5rem;
+		font-family: var(--font-display);
+		font-weight: 600;
+		font-size: var(--text-xl);
+		color: var(--accent);
 	}
 
 	.subtitle {
-		margin: 0 0 1rem;
-		color: #5c584f;
-		font-size: 0.9rem;
+		margin: 0 0 var(--space-2);
+		font-size: var(--text-sm);
+		color: var(--muted);
 	}
 
-	label {
-		color: #1f1d1a;
-		font-size: 0.85rem;
-		margin-top: 0.5rem;
+	.field {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-1);
 	}
 
-	input {
-		font-family: 'IBM Plex Mono', monospace;
-		padding: 0.5rem;
-		border: 1px solid #c7c2b8;
-		border-radius: 2px;
-		background: #ffffff;
-		color: #1f1d1a;
-		font-size: 1rem;
+	.field span {
+		font-size: var(--text-xs);
+		color: var(--muted);
 	}
 
-	input:focus {
-		outline: 2px solid #8a3b1f;
+	.field input {
+		font-family: var(--font-body);
+		font-size: var(--text-sm);
+		padding: var(--space-1) var(--space-2);
+		min-height: 44px;
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		background: var(--background);
+		color: var(--text);
+	}
+
+	.field input:focus-visible {
+		outline: 2px solid var(--accent);
 		outline-offset: 1px;
 	}
 
-	button {
-		margin-top: 1.25rem;
-		padding: 0.6rem;
-		background: #8a3b1f;
+	.btn-primary {
+		margin-top: var(--space-2);
+		padding: var(--space-2);
+		min-height: 44px;
+		background: var(--accent);
 		color: #ffffff;
-		border: none;
-		border-radius: 2px;
-		font-family: 'IBM Plex Sans', sans-serif;
-		font-size: 1rem;
+		border: 1px solid var(--accent);
+		border-radius: var(--radius);
+		font-family: var(--font-body);
+		font-size: var(--text-sm);
+		font-weight: 500;
 		cursor: pointer;
 	}
 
-	button:hover {
+	.btn-primary:hover {
 		opacity: 0.9;
 	}
 
+	.btn-primary:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 1px;
+	}
+
 	.error {
-		background: #f4f3ef;
-		border: 1px solid #8a3b1f;
-		color: #8a3b1f;
-		padding: 0.5rem;
-		border-radius: 2px;
-		font-size: 0.85rem;
+		display: flex;
+		align-items: center;
+		gap: var(--space-1);
+		background: rgba(163, 41, 26, 0.12);
+		color: #a3291a;
+		padding: var(--space-1) var(--space-2);
+		border-radius: var(--radius);
+		font-size: var(--text-xs);
 		margin: 0;
 	}
 </style>

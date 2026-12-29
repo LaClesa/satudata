@@ -1,6 +1,10 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { fromAction } from 'svelte/attachments';
 	import type { PageData } from './$types';
+	import CircleCheck from 'lucide-svelte/icons/circle-check-big';
+	import AlertCircle from 'lucide-svelte/icons/circle-alert';
+	import Save from 'lucide-svelte/icons/save';
 
 	interface EntriFormResult {
 		programId: string;
@@ -8,8 +12,7 @@
 		success?: boolean;
 	}
 
-	export let data: PageData;
-	export let form: EntriFormResult | undefined;
+	let { data, form }: { data: PageData; form: EntriFormResult | undefined } = $props();
 
 	function formatDate(dateStr: string): string {
 		const date = new Date(`${dateStr}T00:00:00`);
@@ -27,7 +30,7 @@
 </svelte:head>
 
 <div class="entri">
-	<header>
+	<header class="page-header">
 		<h1>Register Entri Harian</h1>
 		<p class="date">{formatDate(data.date)}</p>
 	</header>
@@ -39,13 +42,19 @@
 
 				{#if form && form.programId === item.program.id}
 					{#if form.error}
-						<p class="error" role="alert">{form.error}</p>
+						<p class="status status-danger" role="alert">
+							<AlertCircle size={14} />
+							{form.error}
+						</p>
 					{:else if form.success}
-						<p class="success" role="status">Tersimpan.</p>
+						<p class="status status-success" role="status">
+							<CircleCheck size={14} />
+							Tersimpan
+						</p>
 					{/if}
 				{/if}
 
-				<form method="POST" use:enhance>
+				<form method="POST" {@attach fromAction(enhance)}>
 					<input type="hidden" name="programId" value={item.program.id} />
 					<input type="hidden" name="date" value={data.date} />
 
@@ -74,7 +83,10 @@
 						</tbody>
 					</table>
 
-					<button type="submit">Simpan {item.program.name}</button>
+					<button type="submit" class="btn-save">
+						<Save size={14} />
+						Simpan {item.program.name}
+					</button>
 				</form>
 			</section>
 		{/each}
@@ -85,106 +97,136 @@
 	.entri {
 		max-width: 720px;
 		margin: 0 auto;
-		padding: 1.5rem;
-		font-family: 'IBM Plex Sans', sans-serif;
-		color: #1f1d1a;
 	}
 
-	header h1 {
+	.page-header {
+		margin-bottom: var(--space-4);
+	}
+
+	.page-header h1 {
 		margin: 0;
-		font-size: 1.4rem;
+		font-family: var(--font-display);
+		font-weight: 600;
+		font-size: var(--text-xl);
+		color: var(--text);
 	}
 
 	.date {
-		margin: 0.25rem 0 1.5rem;
-		color: #5c584f;
-		font-family: 'IBM Plex Mono', monospace;
-		font-size: 0.9rem;
+		margin: var(--space-1) 0 0;
+		color: var(--muted);
+		font-family: var(--font-mono);
+		font-size: var(--text-xs);
 		text-transform: capitalize;
 	}
 
 	.register {
 		display: flex;
 		flex-direction: column;
-		gap: 1.5rem;
+		gap: var(--space-3);
 	}
 
 	.program-card {
-		background: #ffffff;
-		border: 1px solid #c7c2b8;
-		border-radius: 2px;
-		padding: 1rem 1.25rem;
+		background: var(--surface);
+		border-radius: var(--radius);
+		box-shadow: var(--elevation);
+		padding: var(--space-3);
 	}
 
 	.program-card h2 {
-		margin: 0 0 0.75rem;
-		font-size: 1.05rem;
+		margin: 0 0 var(--space-2);
+		font-family: var(--font-display);
+		font-weight: 600;
+		font-size: var(--text-md);
+		color: var(--text);
+	}
+
+	.status {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
+		border-radius: 999px;
+		padding: var(--space-1) var(--space-2);
+		font-size: var(--text-xs);
+		margin: 0 0 var(--space-2);
+	}
+
+	.status-danger {
+		background: var(--danger-tint);
+		color: var(--danger);
+	}
+
+	.status-success {
+		background: var(--success-tint);
+		color: var(--success);
 	}
 
 	table {
 		width: 100%;
 		border-collapse: collapse;
-		margin-bottom: 0.75rem;
+		margin-bottom: var(--space-2);
 	}
 
 	th,
 	td {
 		text-align: left;
-		padding: 0.4rem 0.5rem;
-		border-bottom: 1px solid #c7c2b8;
-		font-size: 0.9rem;
+		padding: var(--space-1) var(--space-1);
+		border-bottom: 1px solid var(--border);
+		font-size: var(--text-sm);
 	}
 
 	th {
-		color: #5c584f;
+		color: var(--muted);
 		font-weight: 500;
+		font-size: var(--text-xs);
+	}
+
+	tr:last-child td {
+		border-bottom: none;
 	}
 
 	td input {
 		width: 6rem;
-		font-family: 'IBM Plex Mono', monospace;
-		padding: 0.3rem 0.4rem;
-		border: 1px solid #c7c2b8;
-		border-radius: 2px;
-		background: #ffffff;
-		color: #1f1d1a;
+		font-family: var(--font-mono);
+		font-size: var(--text-sm);
+		padding: var(--space-1) var(--space-1);
+		min-height: 44px;
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		background: var(--surface);
+		color: var(--text);
 	}
 
-	td input:focus {
-		outline: 2px solid #8a3b1f;
+	td input:focus-visible {
+		outline: 2px solid var(--accent);
 		outline-offset: 1px;
 	}
 
-	button {
-		padding: 0.45rem 0.9rem;
-		background: #8a3b1f;
-		color: #ffffff;
-		border: none;
-		border-radius: 2px;
-		font-size: 0.9rem;
+	.btn-save {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
+		padding: var(--space-1) var(--space-2);
+		min-height: 44px;
+		background: var(--surface);
+		color: var(--accent);
+		border: 1px solid var(--accent);
+		border-radius: var(--radius);
+		font-size: var(--text-sm);
+		font-weight: 500;
 		cursor: pointer;
 	}
 
-	button:hover {
+	.btn-save:hover {
+		background: var(--accent);
+		color: var(--on-accent);
+	}
+
+	.btn-save:active {
 		opacity: 0.9;
 	}
 
-	.error {
-		color: #8a3b1f;
-		border: 1px solid #8a3b1f;
-		padding: 0.4rem 0.6rem;
-		border-radius: 2px;
-		font-size: 0.85rem;
-		margin: 0 0 0.75rem;
-	}
-
-	.success {
-		color: #1f1d1a;
-		background: #f4f3ef;
-		border: 1px solid #c7c2b8;
-		padding: 0.4rem 0.6rem;
-		border-radius: 2px;
-		font-size: 0.85rem;
-		margin: 0 0 0.75rem;
+	.btn-save:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
 	}
 </style>

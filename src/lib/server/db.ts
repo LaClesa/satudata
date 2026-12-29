@@ -2,6 +2,7 @@ import Database from 'better-sqlite3';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { getEnv } from './env';
+import { seedDemoData } from '../demo-data';
 
 let instance: Database.Database | null = null;
 
@@ -74,6 +75,19 @@ export function getDb(): Database.Database {
 
 	instance = new Database(env.DATABASE_PATH);
 	migrate(instance);
+
+	// Sample staff and entries for trying the app, only when asked for: the
+	// sample accounts have known passwords, so a real install never gets them
+	// and starts with the usual first-admin setup instead.
+	const { count } = instance.prepare('SELECT COUNT(*) AS count FROM staff').get() as { count: number };
+	if (count === 0 && process.env.DEMO_DATA === 'on') {
+		try {
+			seedDemoData();
+		} catch (err) {
+			console.error('Failed to seed demo data', err);
+		}
+	}
+
 	return instance;
 }
 

@@ -1,5 +1,7 @@
 # satudata
 
+![satudata](docs/screenshot.png)
+
 ## Masalah
 
 Puskesmas (pusat kesehatan masyarakat) di Indonesia melaporkan data yang sama ke
@@ -55,6 +57,11 @@ Buka `http://localhost:5173`. Pada instalasi baru belum ada akun, jadi aplikasi
 membuka `/setup` untuk membuat akun admin pertama. Halaman itu hanya bisa dipakai
 selama belum ada akun sama sekali; akun staf berikutnya dibuat admin lewat
 `/pengaturan`. Semua halaman lain memerlukan login.
+
+Untuk mencoba aplikasi dengan contoh data (empat akun staf dan entri harian beberapa
+program), isi `DEMO_DATA=on` di `.env` sebelum database dibuat, lalu masuk sebagai
+`admin` / `admin12345`. Jangan pakai ini di puskesmas sungguhan: kata sandi contoh
+diketahui umum.
 
 ## Build produksi
 
