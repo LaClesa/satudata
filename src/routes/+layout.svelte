@@ -17,7 +17,12 @@
 		setCurrentStaff(data.staff);
 	});
 
-	let isLoginPage = $derived($page.url.pathname === '/login');
+	// Signing in and first-admin setup stand alone: the app's tabs mean nothing
+	// to someone who is not signed in yet, and each route styles its own
+	// centred surface to match the shared shell's visual language.
+	let standalone = $derived(
+		!data.staff || $page.url.pathname === '/login' || $page.url.pathname === '/setup'
+	);
 
 	const navItems = [
 		{ href: '/entri', label: 'Entri Harian', icon: ClipboardList, adminOnly: false },
@@ -27,7 +32,7 @@
 	];
 </script>
 
-{#if isLoginPage}
+{#if standalone}
 	{@render children()}
 {:else}
 	<div class="shell">
