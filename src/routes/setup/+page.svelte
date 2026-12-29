@@ -64,7 +64,7 @@
 
 	.setup-container {
 		width: 100%;
-		max-width: 720px;
+		max-width: 440px;
 		margin: 0 auto;
 	}
 
