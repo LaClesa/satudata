@@ -60,7 +60,7 @@ export const demoPrograms: NewProgramInput[] = [
 	},
 	{
 		code: 'tb',
-		name: 'TB (SITT)',
+		name: 'TB (SITB)',
 		active: true,
 		fields: [
 			{ key: 'terduga_tb', label: 'Terduga TB', unit: 'orang' },
@@ -140,9 +140,9 @@ export const demoReportMappings: DemoMapping[] = [
 		]
 	},
 	{
-		name: 'laporan_sitt_harian',
-		reportName: 'Laporan SITT Harian',
-		description: 'Format harian untuk unggah ke SITT',
+		name: 'laporan_sitb_harian',
+		reportName: 'Laporan SITB Harian',
+		description: 'Format harian untuk unggah ke SITB',
 		period: 'daily',
 		fields: [
 			{ reportField: 'B1', targetKey: 'terduga_tb', targetLabel: 'Terduga TB', sourceProgramCode: 'tb', sourceFieldKeys: ['terduga_tb'], operation: 'sum' },

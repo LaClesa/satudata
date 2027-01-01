@@ -5,7 +5,7 @@
 ## Masalah
 
 Puskesmas (pusat kesehatan masyarakat) di Indonesia melaporkan data yang sama ke
-banyak sistem pelaporan vertikal (SIHA, SITT, e-Posyandu, laporan program gizi,
+banyak sistem pelaporan vertikal (SIHA, SITB, e-Posyandu, laporan program gizi,
 KIA, dan lain-lain) ditambah formulir manual untuk dinas kesehatan kabupaten/kota.
 Angka pasien dan capaian program yang sama dimasukkan ulang untuk setiap sistem,
 seringkali oleh staf yang sama, dengan jumlah komputer yang terbatas. Pengulangan
